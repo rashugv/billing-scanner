@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Billing Barcode Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 15px;
+      background: #f1f5f9;
+    }
+    #reader {
+      max-width: 500px;
+      margin: 20px auto;
+      background: white;
+    }
+    button {
+      padding: 13px 20px;
+      background: #1764aa;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    #status { margin: 15px; }
+  </style>
+</head>
+<body>
+  <h2>📷 Product Barcode Scanner</h2>
+  <div id="reader"></div>
+  <p id="status">Camera starting...</p>
+  <button onclick="stopScanner()">Stop Camera</button>
+
+  <script>
+    let scanner;
+    let finished = false;
+
+    async function startScanner() {
+      try {
+        scanner = new Html5Qrcode("reader");
+
+        await scanner.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 280, height: 130 },
+            formatsToSupport: [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.CODE_39,
+              Html5QrcodeSupportedFormats.ITF
+            ]
+          },
+          async (decodedText) => {
+            if (finished) return;
+            finished = true;
+
+            document.getElementById("status").textContent =
+              "Barcode found: " + decodedText;
+
+            try {
+              await scanner.stop();
+            } catch (e) {}
+
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage({
+                type: "BILLING_BARCODE",
+                barcode: decodedText
+              }, "*");
+
+              document.getElementById("status").textContent =
+                "Barcode sent to Billing App.";
+
+              setTimeout(() => window.close(), 700);
+            } else {
+              finished = false;
+              document.getElementById("status").textContent =
+                "Billing App window not found. Open scanner from Billing App.";
+            }
+          },
+          () => {}
+        );
+
+        document.getElementById("status").textContent =
+          "Camera active. Show product barcode.";
+      } catch (err) {
+        document.getElementById("status").textContent =
+          "Camera Error: " + (err.message || err);
+      }
+    }
+
+    async function stopScanner() {
+      finished = true;
+      if (scanner) {
+        try {
+          await scanner.stop();
+          await scanner.clear();
+        } catch (e) {}
+      }
+      document.getElementById("status").textContent =
+        "Camera stopped.";
+    }
+
+    startScanner();
+  </script>
+</body>
+</html>
